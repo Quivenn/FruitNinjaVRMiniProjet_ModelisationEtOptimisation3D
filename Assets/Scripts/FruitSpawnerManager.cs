@@ -26,22 +26,38 @@ public class FruitSpawnerManager : MonoBehaviour
     public float spawnInterval = 1.5f;
     public float launchForce = 4f;
     public float minRandomDelay = 0.3f;
-    [Tooltip("Durée de vie (s) d'un objet lancé avant sa destruction automatique.")]
+    [Tooltip("Durée de vie (s) d'un objet lancé avant son retour automatique au pool.")]
     public float objectLifetime = 1.5f;
+
+    [Header("Pooling (instances créées au chargement)")]
+    [Tooltip("Une vague = 1 à 3 objets toutes les ~1,5 s, durée de vie 1,5 s : au plus ~6 objets en vol, répartis sur 10 fruits. "
+           + "2 instances par fruit couvrent le cas courant ; le pool en crée une de plus si besoin.")]
+    public int prewarmPerFruit = 2;
+    public int prewarmGolden = 2;
+    public int prewarmBombs = 2;
 
     [Header("Score")]
     public int fruitPoints = 1;
     public int goldenFruitPoints = 5;
 
-    // Objets actuellement en vol (fruits, fruits dorés et bombes)
-    private readonly List<GameObject> activeObjects = new List<GameObject>();
-    private readonly HashSet<GameObject> goldenObjects = new HashSet<GameObject>();
-    private readonly HashSet<GameObject> bombObjects = new HashSet<GameObject>();
+    // Objets actuellement en vol (fruits, fruits dorés et bombes). Type et valeur sont portés par SpawnedItem.
+    private readonly List<SpawnedItem> activeObjects = new List<SpawnedItem>();
 
-    private static readonly Predicate<GameObject> IsDestroyed = o => o == null;
+    // Un objet rendu au pool est désactivé : il ne fait plus partie des objets en vol
+    private static readonly Predicate<SpawnedItem> IsInactive = o => o == null || !o.gameObject.activeInHierarchy;
 
     private Coroutine spawnRoutine;
     private readonly WaitForSeconds groupDelay = new WaitForSeconds(0.2f);
+
+    private void Start()
+    {
+        PoolManager pools = PoolManager.Instance;
+        if (fruitPrefabs != null)
+            foreach (GameObject fruit in fruitPrefabs)
+                pools.Prewarm(fruit, prewarmPerFruit);
+        pools.Prewarm(goldenFruitPrefab, prewarmGolden);
+        pools.Prewarm(bombPrefab, prewarmBombs);
+    }
 
     private IEnumerator SpawnRoutine()
     {
@@ -69,19 +85,18 @@ public class FruitSpawnerManager : MonoBehaviour
         // Un seul tirage : [0, bomb[ = bombe, [bomb, bomb+golden[ = fruit doré, sinon fruit normal.
         // (Avant, le choix de la bombe était toujours écrasé : aucune bombe n'apparaissait.)
         GameObject prefabToSpawn = null;
-        bool isBomb = false;
-        bool isGolden = false;
+        SpawnedItem.Kind kind = SpawnedItem.Kind.Fruit;
         float roll = Random.value;
 
         if (bombPrefab != null && roll < bombSpawnChance)
         {
             prefabToSpawn = bombPrefab;
-            isBomb = true;
+            kind = SpawnedItem.Kind.Bomb;
         }
         else if (goldenFruitPrefab != null && roll < bombSpawnChance + goldenFruitChance)
         {
             prefabToSpawn = goldenFruitPrefab;
-            isGolden = true;
+            kind = SpawnedItem.Kind.GoldenFruit;
         }
         else if (fruitPrefabs != null && fruitPrefabs.Length > 0)
         {
@@ -93,13 +108,24 @@ public class FruitSpawnerManager : MonoBehaviour
         Vector3 spawnPos = spawner.position;
         spawnPos.y += 0.5f;
 
-        GameObject obj = Instantiate(prefabToSpawn, spawnPos, Quaternion.identity);
-        Destroy(obj, objectLifetime);
+        // Réutilise une instance inactive du même modèle, ou en crée une si aucune n'est libre
+        GameObject obj = PoolManager.Instance.Spawn(prefabToSpawn, spawnPos, Quaternion.identity);
+        PooledObject pooled = obj.GetComponent<PooledObject>();
+        pooled.ReleaseAfter(objectLifetime);   // sortie de la zone de jeu : retour au pool
 
-        PruneDestroyed();
-        activeObjects.Add(obj);
-        if (isBomb) bombObjects.Add(obj);
-        if (isGolden) goldenObjects.Add(obj);
+        // Données de gameplay de cette vie de l'objet : type, valeur, état de résolution
+        if (!obj.TryGetComponent(out SpawnedItem item))
+        {
+            item = obj.AddComponent<SpawnedItem>();
+            pooled.RegisterPoolable(item);
+            item.OnSpawnedFromPool();
+        }
+        int points = kind == SpawnedItem.Kind.GoldenFruit ? goldenFruitPoints
+                   : kind == SpawnedItem.Kind.Fruit ? fruitPoints : 0;
+        item.Setup(kind, points);
+
+        PruneInactive();
+        activeObjects.Add(item);
 
         Rigidbody rb = obj.GetComponent<Rigidbody>();
         if (rb != null)
@@ -114,36 +140,34 @@ public class FruitSpawnerManager : MonoBehaviour
     /// <summary>Points rapportés par la coupe de cet objet (fruit doré = bonus).</summary>
     public int GetPointsFor(GameObject fruit)
     {
-        return fruit != null && goldenObjects.Contains(fruit) ? goldenFruitPoints : fruitPoints;
+        if (fruit != null && fruit.TryGetComponent(out SpawnedItem item))
+            return item.points;
+        return fruitPoints;
     }
 
-    /// <summary>Détruit les objets en vol. Les bombes ne sont détruites que si includeBombs est vrai.</summary>
+    /// <summary>Rend au pool les objets en vol. Les bombes n'y retournent que si includeBombs est vrai.</summary>
     public void ClearActiveObjects(bool includeBombs)
     {
         for (int i = activeObjects.Count - 1; i >= 0; i--)
         {
-            GameObject obj = activeObjects[i];
-            if (obj == null)
+            SpawnedItem obj = activeObjects[i];
+            if (IsInactive(obj))
             {
                 activeObjects.RemoveAt(i);
                 continue;
             }
 
-            if (!includeBombs && bombObjects.Contains(obj))
+            if (!includeBombs && obj.kind == SpawnedItem.Kind.Bomb)
                 continue;
 
-            goldenObjects.Remove(obj);
-            bombObjects.Remove(obj);
             activeObjects.RemoveAt(i);
-            Destroy(obj);
+            PoolManager.Release(obj.gameObject);
         }
     }
 
-    private void PruneDestroyed()
+    private void PruneInactive()
     {
-        activeObjects.RemoveAll(IsDestroyed);
-        goldenObjects.RemoveWhere(IsDestroyed);
-        bombObjects.RemoveWhere(IsDestroyed);
+        activeObjects.RemoveAll(IsInactive);
     }
 
     public void StartSpawning()

@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bbb281ee3bf0b054c82ac2347e9e782c, type: 3}
+  m_Name: Decor_PCVR
+  m_EditorClassIdentifier: Unity.Addressables.Editor::UnityEditor.AddressableAssets.Settings.AddressableAssetGroup
+  m_GroupName: Decor_PCVR
+  m_GUID: aaa6ed54444b1784ebe0bf5d4e0c007c
+  m_SerializeEntries:
+  - m_GUID: 26d473d2cb49c5942a2740ead587834d
+    m_Address: Decor_Environment_PCVR
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Decor
+    - PCVR
+    FlaggedDuringContentUpdateRestriction: 0
+  m_ReadOnly: 0
+  m_Settings: {fileID: 11400000, guid: 8b31d480fdb921341bfb20cd5d1baa9b, type: 2}
+  m_SchemaSet:
+    m_Schemas:
+    - {fileID: 11400000, guid: a01f94d31ff9eb749a174cbed031f2b5, type: 2}
+    - {fileID: 11400000, guid: e9e04937df7fc1b4aa46aad01baa0358, type: 2}

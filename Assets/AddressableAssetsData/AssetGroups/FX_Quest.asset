@@ -1,0 +1,37 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bbb281ee3bf0b054c82ac2347e9e782c, type: 3}
+  m_Name: FX_Quest
+  m_EditorClassIdentifier: Unity.Addressables.Editor::UnityEditor.AddressableAssets.Settings.AddressableAssetGroup
+  m_GroupName: FX_Quest
+  m_GUID: 4bab3953f65645e469357ccc6907681a
+  m_SerializeEntries:
+  - m_GUID: 093b60611f822214dbc20a24c0406fed
+    m_Address: FX_FruitJuice_Quest
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - FX
+    - Quest
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: e4870a7a2dc076a4b995829f5438f082
+    m_Address: FX_BombExplosion_Quest
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - FX
+    - Quest
+    FlaggedDuringContentUpdateRestriction: 0
+  m_ReadOnly: 0
+  m_Settings: {fileID: 11400000, guid: 8b31d480fdb921341bfb20cd5d1baa9b, type: 2}
+  m_SchemaSet:
+    m_Schemas:
+    - {fileID: 11400000, guid: a6fd9458448e1f8429f285e81d53b610, type: 2}
+    - {fileID: 11400000, guid: ef76dbf64a7f31745877ae95da317a9a, type: 2}

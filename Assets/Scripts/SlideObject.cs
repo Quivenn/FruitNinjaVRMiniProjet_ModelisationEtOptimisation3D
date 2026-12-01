@@ -21,6 +21,8 @@ public class SlideObject : MonoBehaviour
     [Tooltip("Estime la vitesse de la lame pour orienter le plan de coupe. Recherché automatiquement si vide.")]
     public VelocityEstimator velocityEstimator;
 
+    [Tooltip("Effets : fournis par PlatformAssetLoader (Addressables, variante PCVR ou Quest). "
+           + "Ces deux champs ne servent que de secours sans loader ; laissés vides, la scène ne référence pas les FX directement.")]
     public GameObject explosionVFX;
     public AudioClip fruitCutSound;
     public AudioClip bombExplosionSound;
@@ -29,6 +31,10 @@ public class SlideObject : MonoBehaviour
     public string bombTag = "Bomb";
     public string startButtonTag = "StartButton";
     public GameObject gameManager;
+
+    [Header("Pooling des effets de secours (sans PlatformAssetLoader)")]
+    public int prewarmJuiceFX = 6;
+    public int prewarmExplosionFX = 2;
 
     [Header("Durées de vie")]
     [Tooltip("Durée de vie (s) des deux moitiés d'un fruit coupé.")]
@@ -42,7 +48,8 @@ public class SlideObject : MonoBehaviour
     private AudioSource audioSource;
     private GameManager gm;
 
-    // Objets déjà coupés récemment (évite de couper deux fois le même objet sur plusieurs pas physiques)
+    // Objets non poolés déjà coupés récemment (fruit de départ) : évite de les couper deux fois sur plusieurs pas physiques.
+    // Les objets poolés utilisent SpawnedItem.Resolved : une référence gardée ici pourrait bloquer leur prochaine vie.
     private readonly HashSet<GameObject> recentlySliced = new HashSet<GameObject>();
     private const float SliceCooldown = 0.15f;
     private readonly WaitForSeconds sliceCooldownWait = new WaitForSeconds(SliceCooldown);
@@ -60,7 +67,23 @@ public class SlideObject : MonoBehaviour
 
         if (velocityEstimator == null)
             velocityEstimator = FindVelocityEstimator();
+
+        // Sans loader Addressables : effets de secours créés au chargement plutôt qu'à la première coupe
+        if (PlatformAssetLoader.Instance == null)
+        {
+            PoolManager.Instance.Prewarm(fruitJuiceFXPrefab, prewarmJuiceFX);
+            PoolManager.Instance.Prewarm(explosionVFX, prewarmExplosionFX);
+        }
     }
+
+    // Variante chargée pour la plateforme si disponible, sinon prefab de secours (peut être null : pas d'effet)
+    private GameObject JuiceFX =>
+        PlatformAssetLoader.Instance != null && PlatformAssetLoader.Instance.JuiceFX != null
+            ? PlatformAssetLoader.Instance.JuiceFX : fruitJuiceFXPrefab;
+
+    private GameObject ExplosionFX =>
+        PlatformAssetLoader.Instance != null && PlatformAssetLoader.Instance.ExplosionFX != null
+            ? PlatformAssetLoader.Instance.ExplosionFX : explosionVFX;
 
     private VelocityEstimator FindVelocityEstimator()
     {
@@ -79,7 +102,13 @@ public class SlideObject : MonoBehaviour
         if (Physics.Linecast(startSlicePoint.position, endSlicePoint.position, out RaycastHit hit, sliceableLayer))
         {
             GameObject target = hit.collider.gameObject;
-            if (!recentlySliced.Contains(target))
+            if (target.TryGetComponent(out SpawnedItem item))
+            {
+                // Objet poolé : déjà résolu (par ce sabre ou l'autre) = ignoré
+                if (!item.Resolved)
+                    SliceObject(target, hit.point);
+            }
+            else if (!recentlySliced.Contains(target))
             {
                 StartCoroutine(RegisterSliceCooldown(target));
                 SliceObject(target, hit.point);
@@ -110,29 +139,37 @@ public class SlideObject : MonoBehaviour
             if (gm != null)
                 gm.StartGame();
 
-            SpawnFX(explosionVFX, target.transform.position);
+            SpawnFX(ExplosionFX, target.transform.position);
             PlaySound(fruitCutSound);
             Destroy(target);
             return;
         }
 
-        // Bombe
+        SpawnedItem item = target.GetComponent<SpawnedItem>();
+        if (item != null && item.Resolved) return;   // déjà compté / déjà pénalisé
+
+        // Bombe : une seule pénalité, même si les deux sabres la touchent
         if (target.CompareTag(bombTag))
         {
+            if (item != null && !item.TryResolve()) return;
+
             PlaySound(bombExplosionSound);
-            SpawnFX(explosionVFX, target.transform.position);
+            SpawnFX(ExplosionFX, target.transform.position);
 
             if (gm != null)
                 gm.OnBombHit();
 
-            Destroy(target);
+            PoolManager.Release(target);
             return;
         }
 
         // Fruit (normal ou doré) : plan de coupe orienté selon le mouvement de la lame
         Vector3 planeNormal = ComputeSlicePlaneNormal();
         SlicedHull hull = target.Slice(contactPoint, planeNormal, crossSectionMaterial);
-        if (hull == null) return;
+        if (hull == null) return;   // coupe impossible : le fruit reste coupable
+
+        // Fruit compté une seule fois, même touché par les deux sabres
+        if (item != null && !item.TryResolve()) return;
 
         Rigidbody originalRb = target.GetComponent<Rigidbody>();
         Vector3 originalVelocity = originalRb ? originalRb.linearVelocity : Vector3.zero;
@@ -155,7 +192,7 @@ public class SlideObject : MonoBehaviour
         PlaySound(fruitCutSound);
 
         // Effet de jus au point de contact, teinté avec la couleur du fruit
-        GameObject fx = SpawnFX(fruitJuiceFXPrefab, contactPoint);
+        GameObject fx = SpawnFX(JuiceFX, contactPoint);
         if (fx != null)
         {
             ParticleSystem ps = fx.GetComponent<ParticleSystem>();
@@ -166,14 +203,14 @@ public class SlideObject : MonoBehaviour
                     var main = ps.main;
                     main.startColor = fruitColor;
                 }
-                ps.Play();
+                ps.Play();   // la couleur d'origine est remise par PooledObject à la prochaine sortie du pool
             }
         }
 
         if (gm != null)
             gm.OnFruitSliced(target);
 
-        Destroy(target);
+        PoolManager.Release(target);
     }
 
     private Vector3 ComputeSlicePlaneNormal()
@@ -205,12 +242,25 @@ public class SlideObject : MonoBehaviour
     {
         if (prefab == null) return null;
 
-        GameObject fx = Instantiate(prefab, position, Quaternion.identity);
-        Destroy(fx, GetFXLifetime(fx));
+        GameObject fx = PoolManager.Instance.Spawn(prefab, position, Quaternion.identity);
+        fx.GetComponent<PooledObject>().ReleaseAfter(GetFXLifetime(prefab));
         return fx;
     }
 
-    private float GetFXLifetime(GameObject fx)
+    // Durée de vie calculée une seule fois par modèle d'effet
+    private readonly Dictionary<GameObject, float> fxLifetimes = new Dictionary<GameObject, float>();
+
+    private float GetFXLifetime(GameObject prefab)
+    {
+        if (!fxLifetimes.TryGetValue(prefab, out float lifetime))
+        {
+            lifetime = ComputeFXLifetime(prefab);
+            fxLifetimes.Add(prefab, lifetime);
+        }
+        return lifetime;
+    }
+
+    private float ComputeFXLifetime(GameObject fx)
     {
         float lifetime = 0f;
         foreach (ParticleSystem ps in fx.GetComponentsInChildren<ParticleSystem>())

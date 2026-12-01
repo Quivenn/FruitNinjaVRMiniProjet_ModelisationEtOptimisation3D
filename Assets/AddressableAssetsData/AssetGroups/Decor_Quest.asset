@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bbb281ee3bf0b054c82ac2347e9e782c, type: 3}
+  m_Name: Decor_Quest
+  m_EditorClassIdentifier: Unity.Addressables.Editor::UnityEditor.AddressableAssets.Settings.AddressableAssetGroup
+  m_GroupName: Decor_Quest
+  m_GUID: db4f83c0297d2e5488865b6446bbdbb8
+  m_SerializeEntries:
+  - m_GUID: 1ad6551486bd2894cbfe5f050be181a1
+    m_Address: Decor_Environment_Quest
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Decor
+    - Quest
+    FlaggedDuringContentUpdateRestriction: 0
+  m_ReadOnly: 0
+  m_Settings: {fileID: 11400000, guid: 8b31d480fdb921341bfb20cd5d1baa9b, type: 2}
+  m_SchemaSet:
+    m_Schemas:
+    - {fileID: 11400000, guid: 32336a1c2ca1c604c8063f51d3d2a289, type: 2}
+    - {fileID: 11400000, guid: 9e4ee81e06d4fbd43b4e8bf63d16843a, type: 2}

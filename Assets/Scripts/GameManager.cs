@@ -1,6 +1,7 @@
 using System.Collections;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.SceneManagement;
 using UnityEngine.XR;
 using TMPro;
 
@@ -32,9 +33,10 @@ public class GameManager : MonoBehaviour
     private Coroutine timerCoroutine;
     private GameObject currentStartFruit;
 
-    // Bouton A (manette droite) : détection d'appui sur front montant
+    // Boutons A et B (manette droite) : détection d'appui sur front montant
     private UnityEngine.XR.InputDevice rightHand;
     private bool previousPrimaryButton;
+    private bool previousSecondaryButton;
 
     private readonly WaitForSeconds oneSecond = new WaitForSeconds(1f);
 
@@ -73,20 +75,48 @@ public class GameManager : MonoBehaviour
 
         if (!gameStarted && (keyboardRespawn || controllerRespawn))
             RespawnStartFruit();
+
+        // Retour au menu (touche M / bouton B, hors partie) : rechargement de la scène.
+        // Sert aussi à tester les cycles chargement / libération des pools et des Addressables (Part 2, Task 5).
+        bool keyboardMenu = Keyboard.current != null && Keyboard.current.mKey.wasPressedThisFrame;
+        bool controllerMenu = SecondaryButtonPressedThisFrame();
+        if (!gameStarted && (keyboardMenu || controllerMenu))
+            ReturnToMenu();
     }
 
     private bool PrimaryButtonPressedThisFrame()
+    {
+        return ButtonPressedThisFrame(UnityEngine.XR.CommonUsages.primaryButton, ref previousPrimaryButton);
+    }
+
+    private bool SecondaryButtonPressedThisFrame()
+    {
+        return ButtonPressedThisFrame(UnityEngine.XR.CommonUsages.secondaryButton, ref previousSecondaryButton);
+    }
+
+    private bool ButtonPressedThisFrame(InputFeatureUsage<bool> usage, ref bool previous)
     {
         if (!rightHand.isValid)
             rightHand = InputDevices.GetDeviceAtXRNode(XRNode.RightHand);
 
         bool pressed = rightHand.isValid
-                       && rightHand.TryGetFeatureValue(UnityEngine.XR.CommonUsages.primaryButton, out bool value)
+                       && rightHand.TryGetFeatureValue(usage, out bool value)
                        && value;
 
-        bool pressedThisFrame = pressed && !previousPrimaryButton;
-        previousPrimaryButton = pressed;
+        bool pressedThisFrame = pressed && !previous;
+        previous = pressed;
         return pressedThisFrame;
+    }
+
+    /// <summary>
+    /// Quitte le contexte de jeu : la scène est rechargée. Les pools détruisent leurs instances,
+    /// PlatformAssetLoader libère ses handles Addressables, puis la nouvelle scène recharge ce qu'il faut.
+    /// </summary>
+    public void ReturnToMenu()
+    {
+        if (PoolManager.HasInstance)
+            Debug.Log("[Menu] Retour au menu.\n" + PoolManager.Instance.BuildReport());
+        SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
     }
 
     public void StartGame()
@@ -147,6 +177,10 @@ public class GameManager : MonoBehaviour
             Debug.Log("Nouveau meilleur score enregistré : " + score);
         }
         UpdateHighScoreUI();
+
+        // Bilan du pooling de la partie : créations vs réutilisations, instances actives / inactives
+        if (PoolManager.HasInstance)
+            Debug.Log(PoolManager.Instance.BuildReport());
     }
 
     public void RespawnStartFruit()
