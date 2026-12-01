@@ -15,6 +15,9 @@ public class SlideObject : MonoBehaviour
     public Material crossSectionMaterial;
     public float cutForce = 2000f;
 
+    [Tooltip("Pool des morceaux (Part 3). Si vide : morceaux détruits après slicedHullLifetime, comme avant.")]
+    public FruitPiecePool piecePool;
+
     [Tooltip("Estime la vitesse de la lame pour orienter le plan de coupe. Recherché automatiquement si vide.")]
     public VelocityEstimator velocityEstimator;
 
@@ -131,15 +134,23 @@ public class SlideObject : MonoBehaviour
         SlicedHull hull = target.Slice(contactPoint, planeNormal, crossSectionMaterial);
         if (hull == null) return;
 
-        GameObject upperHull = hull.CreateUpperHull(target, crossSectionMaterial);
-        GameObject lowerHull = hull.CreateLowerHull(target, crossSectionMaterial);
-
         Rigidbody originalRb = target.GetComponent<Rigidbody>();
         Vector3 originalVelocity = originalRb ? originalRb.linearVelocity : Vector3.zero;
         Vector3 originalAngularVelocity = originalRb ? originalRb.angularVelocity : Vector3.zero;
 
-        AddPhysicsToSlice(upperHull, originalVelocity, originalAngularVelocity);
-        AddPhysicsToSlice(lowerHull, originalVelocity, originalAngularVelocity);
+        if (piecePool != null)
+        {
+            // Part 3 : morceaux pris dans le pool, qui se dissolvent puis y retournent
+            SpawnPooledPiece(hull.upperHull, target.transform, originalVelocity, originalAngularVelocity);
+            SpawnPooledPiece(hull.lowerHull, target.transform, originalVelocity, originalAngularVelocity);
+        }
+        else
+        {
+            GameObject upperHull = hull.CreateUpperHull(target, crossSectionMaterial);
+            GameObject lowerHull = hull.CreateLowerHull(target, crossSectionMaterial);
+            AddPhysicsToSlice(upperHull, originalVelocity, originalAngularVelocity);
+            AddPhysicsToSlice(lowerHull, originalVelocity, originalAngularVelocity);
+        }
 
         PlaySound(fruitCutSound);
 
@@ -223,6 +234,31 @@ public class SlideObject : MonoBehaviour
         rb.AddExplosionForce(cutForce, slicedObject.transform.position, 5f);
         rb.AddTorque(Random.insideUnitSphere * 3f, ForceMode.Impulse);
         Destroy(slicedObject, slicedHullLifetime);
+    }
+
+    private void SpawnPooledPiece(Mesh mesh, Transform source, Vector3 inheritedVelocity, Vector3 inheritedAngularVelocity)
+    {
+        if (mesh == null) return;
+
+        DissolvablePiece piece = piecePool.Get();   // activé puis remis à zéro par le pool
+
+        piece.transform.SetPositionAndRotation(source.position, source.rotation);
+        piece.transform.localScale = source.lossyScale;
+        piece.GetComponent<MeshFilter>().sharedMesh = mesh;
+
+        SphereCollider col = piece.GetComponent<SphereCollider>();
+        Bounds b = mesh.bounds;
+        col.center = b.center;
+        col.radius = Mathf.Max(b.extents.x, Mathf.Max(b.extents.y, b.extents.z));
+
+        Rigidbody rb = piece.GetComponent<Rigidbody>();
+        rb.linearVelocity = inheritedVelocity;
+        rb.angularVelocity = inheritedAngularVelocity;
+        rb.AddExplosionForce(cutForce, piece.transform.position, 5f);
+        rb.AddTorque(Random.insideUnitSphere * 3f, ForceMode.Impulse);
+
+        // Après la coupe, sur chaque morceau :
+        piece.StartDissolve();
     }
 
     private void PlaySound(AudioClip clip)

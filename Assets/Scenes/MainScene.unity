@@ -4607,7 +4607,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 100000, guid: 38972d9a807375f4fbdbf2e076aa183f, type: 3}
       propertyPath: m_Layer
-      value: 6
+      value: 7
       objectReference: {fileID: 0}
     - target: {fileID: 100000, guid: 38972d9a807375f4fbdbf2e076aa183f, type: 3}
       propertyPath: m_IsActive
@@ -4619,15 +4619,15 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 100002, guid: 38972d9a807375f4fbdbf2e076aa183f, type: 3}
       propertyPath: m_Layer
-      value: 6
+      value: 7
       objectReference: {fileID: 0}
     - target: {fileID: 100004, guid: 38972d9a807375f4fbdbf2e076aa183f, type: 3}
       propertyPath: m_Layer
-      value: 6
+      value: 7
       objectReference: {fileID: 0}
     - target: {fileID: 100006, guid: 38972d9a807375f4fbdbf2e076aa183f, type: 3}
       propertyPath: m_Layer
-      value: 6
+      value: 7
       objectReference: {fileID: 0}
     - target: {fileID: 400000, guid: 38972d9a807375f4fbdbf2e076aa183f, type: 3}
       propertyPath: m_LocalScale.x
@@ -4681,6 +4681,18 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 2300000, guid: 38972d9a807375f4fbdbf2e076aa183f, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: ddd0c3d15ada4c9f83521fb1adfa191d, type: 2}
+    - target: {fileID: 2300002, guid: 38972d9a807375f4fbdbf2e076aa183f, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: ddd0c3d15ada4c9f83521fb1adfa191d, type: 2}
+    - target: {fileID: 2300004, guid: 38972d9a807375f4fbdbf2e076aa183f, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: ddd0c3d15ada4c9f83521fb1adfa191d, type: 2}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -5481,9 +5493,10 @@ MonoBehaviour:
   endSlicePoint: {fileID: 213715575}
   sliceableLayer:
     serializedVersion: 2
-    m_Bits: 64
+    m_Bits: 192
   crossSectionMaterial: {fileID: 2100000, guid: 02ab3641d0db68945b8868c1d4021c6f, type: 2}
   cutForce: 2000
+  piecePool: {fileID: 0}
   velocityEstimator: {fileID: 0}
   explosionVFX: {fileID: 180856722141813692, guid: ad7357b4c96fc6c49bf0def79b8d527a, type: 3}
   fruitCutSound: {fileID: 8300000, guid: d7fe7dd2685063b45ab36c4bc21bbf7f, type: 3}
@@ -5710,9 +5723,10 @@ MonoBehaviour:
   endSlicePoint: {fileID: 2144949106}
   sliceableLayer:
     serializedVersion: 2
-    m_Bits: 64
+    m_Bits: 192
   crossSectionMaterial: {fileID: 2100000, guid: 02ab3641d0db68945b8868c1d4021c6f, type: 2}
   cutForce: 2000
+  piecePool: {fileID: 0}
   velocityEstimator: {fileID: 0}
   explosionVFX: {fileID: 180856722141813692, guid: ad7357b4c96fc6c49bf0def79b8d527a, type: 3}
   fruitCutSound: {fileID: 8300000, guid: d7fe7dd2685063b45ab36c4bc21bbf7f, type: 3}
@@ -5960,7 +5974,7 @@ PrefabInstance:
     - target: {fileID: 23363714592162624, guid: 426b44a7575f71e479fab4f4e8431989, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
-      objectReference: {fileID: 2100000, guid: c2e40fa84d53ccd428f640eac126b1fb, type: 2}
+      objectReference: {fileID: 2100000, guid: f7add5d7cf0245fe95d3ea88a931bcb3, type: 2}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -12356,7 +12370,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 7717d08fdcc532b449044fc4b21a7b5a, type: 2}
+  - {fileID: 2100000, guid: ddd0c3d15ada4c9f83521fb1adfa191d, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
